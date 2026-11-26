@@ -4,9 +4,9 @@ date: 2026-04-30
 draft: false
 tags: ["meta", "personal"]
 cover:
-  image: "/images/tinkerer.jpg"
+  image: "tinkerer.jpg"
   alt: "cover"
-  relative: false
+  relative: true
 ---
 
 This site exists because I'm stubborn.

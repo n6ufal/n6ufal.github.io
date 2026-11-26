@@ -4,9 +4,9 @@ date: 2026-05-01
 draft: false
 tags: ["philosophy"]
 cover:
-  image: "/images/amorfati.jpg"
+  image: "amorfati.jpg"
   alt: "cover"
-  relative: false
+  relative: true
 ---
 
 > "Amor Fati" — Latin for "love of fate" — is the idea of accepting life as it is and trying to find something useful in whatever happens.

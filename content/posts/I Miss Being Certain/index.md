@@ -4,9 +4,9 @@ date: 2026-06-01
 draft: false
 tags: ["personal"]
 cover:
-  image: "/images/birds.jpg"
+  image: "birds.jpg"
   alt: "cover"
-  relative: false
+  relative: true
 ---
 
 Have you ever noticed that the more you learn about something, the less sure you feel about it?

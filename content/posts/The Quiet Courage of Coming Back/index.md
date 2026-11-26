@@ -4,9 +4,9 @@ date: 2026-05-19
 draft: false
 tags: ["personal"]
 cover:
-  image: /images/somatic.jpg
+  image: somatic.jpg
   alt: cover
-  relative: false
+  relative: true
 ---
 
 After the worst thing in someone's life, a person might stop living inside their body. They don't leave it — they just stop being in it. The body becomes something they carry. A coat that won't come off. A house that won't sell.
