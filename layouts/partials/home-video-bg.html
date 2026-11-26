@@ -18,10 +18,39 @@
         const video = document.getElementById("homeVideoPlayer");
         if (!video) return;
 
+        // The audio track is mastered to -24 LUFS in the file itself, so the
+        // level holds on iOS too (which ignores video.volume). This fade is a
+        // desktop nicety; on iOS the video simply starts at the baked level.
+        const TARGET_VOLUME = 1;
+        const FADE_MS = 1000;
+
         let wasPlayingBeforeFocus = false;
+        let fadeFrame = null;
 
         video.muted = true;
+        video.volume = 0;
         video.pause();
+
+        function fadeVolumeTo(target) {
+            if (fadeFrame) cancelAnimationFrame(fadeFrame);
+
+            const from = video.volume;
+            const start = performance.now();
+
+            function step(now) {
+                const progress = Math.min((now - start) / FADE_MS, 1);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                video.volume = from + (target - from) * eased;
+
+                if (progress < 1) {
+                    fadeFrame = requestAnimationFrame(step);
+                } else {
+                    fadeFrame = null;
+                }
+            }
+
+            fadeFrame = requestAnimationFrame(step);
+        }
 
         window.playVideoWithSound = function () {
             video.muted = false;
@@ -32,6 +61,7 @@
                     console.warn("Even muted play failed:", muteErr);
                 });
             });
+            fadeVolumeTo(TARGET_VOLUME);
         };
 
         document.addEventListener("visibilitychange", function () {
@@ -48,6 +78,7 @@
         window.addEventListener("pageshow", function (event) {
             if (event.persisted) {
                 video.muted = true;
+                video.volume = 0;
                 video.pause();
                 wasPlayingBeforeFocus = false;
             }
