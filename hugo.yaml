@@ -50,6 +50,8 @@ params:
           url: "https://instagram.com/n6ufal"
         - name: lastfm
           url: "https://www.last.fm/user/alifnaufal"
+        - name: listenbrainz
+          url: "https://listenbrainz.org/user/fokker"
         - name: spotify
           url: "https://open.spotify.com/user/fjvvc8gihy2bj471qal9zrg6v"
         - name: rss
