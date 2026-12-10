@@ -28,13 +28,77 @@
                 : PROFILE_URL;
         }
 
-        function getCoverArtUrl(listen) {
-            const mbid = listen.track_metadata?.mbid_mapping?.release_mbid;
-            return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-                mbid || "",
-            )
-                ? `https://coverartarchive.org/release/${mbid}/front-250`
-                : "";
+        const spotifyCoverCache = new Map();
+        const MBID_PATTERN =
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+        function getCoverArtUrls(listen) {
+            const mapping = listen.track_metadata?.mbid_mapping || {};
+            return [
+                ...new Set([mapping.caa_release_mbid, mapping.release_mbid]),
+            ]
+                .filter((mbid) => MBID_PATTERN.test(mbid || ""))
+                .map(
+                    (mbid) =>
+                        `https://coverartarchive.org/release/${mbid}/front-250`,
+                );
+        }
+
+        function getSpotifyItemUrl(listen) {
+            const additionalInfo = listen.track_metadata?.additional_info || {};
+            for (const value of [
+                additionalInfo.spotify_id,
+                additionalInfo.origin_url,
+                additionalInfo.spotify_album_id,
+            ]) {
+                try {
+                    const url = new URL(value);
+                    const match = url.pathname.match(
+                        /^\/(track|album)\/([A-Za-z0-9]+)\/?$/,
+                    );
+                    if (
+                        url.protocol === "https:" &&
+                        url.hostname === "open.spotify.com" &&
+                        match
+                    ) {
+                        return `https://open.spotify.com/${match[1]}/${match[2]}`;
+                    }
+                } catch {
+                    // Ignore non-URL or unsupported source metadata.
+                }
+            }
+            return "";
+        }
+
+        async function getSpotifyCoverUrl(listen) {
+            const itemUrl = getSpotifyItemUrl(listen);
+            if (!itemUrl) return "";
+
+            if (!spotifyCoverCache.has(itemUrl)) {
+                const coverPromise = fetch(
+                    `https://open.spotify.com/oembed?url=${encodeURIComponent(itemUrl)}`,
+                )
+                    .then((response) => {
+                        if (!response.ok)
+                            throw new Error("Spotify oEmbed request failed");
+                        return response.json();
+                    })
+                    .then((data) => {
+                        const thumbnail = new URL(data.thumbnail_url);
+                        const isSpotifyImage =
+                            thumbnail.hostname === "scdn.co" ||
+                            thumbnail.hostname.endsWith(".scdn.co") ||
+                            thumbnail.hostname === "spotifycdn.com" ||
+                            thumbnail.hostname.endsWith(".spotifycdn.com");
+                        return thumbnail.protocol === "https:" && isSpotifyImage
+                            ? thumbnail.href
+                            : "";
+                    })
+                    .catch(() => "");
+                spotifyCoverCache.set(itemUrl, coverPromise);
+            }
+
+            return spotifyCoverCache.get(itemUrl);
         }
 
         function createPlaceholder() {
@@ -52,18 +116,36 @@
             const item = document.createElement("li");
             item.className = "listenbrainz-item";
 
-            const coverArtUrl = getCoverArtUrl(listen);
-            if (coverArtUrl) {
-                const art = document.createElement("img");
-                art.className = "listenbrainz-art";
-                art.src = coverArtUrl;
-                art.alt = `${trackName} album art`;
-                art.loading = "lazy";
-                art.onerror = () => art.replaceWith(createPlaceholder());
-                item.append(art);
-            } else {
-                item.append(createPlaceholder());
+            const art = document.createElement("img");
+            art.className = "listenbrainz-art";
+            art.alt = `${trackName} album art`;
+            art.loading = "lazy";
+            const coverArtUrls = getCoverArtUrls(listen);
+            let coverArtIndex = 0;
+            let spotifyFallbackStarted = false;
+
+            async function loadSpotifyFallback() {
+                if (spotifyFallbackStarted) {
+                    art.replaceWith(createPlaceholder());
+                    return;
+                }
+                spotifyFallbackStarted = true;
+                const coverUrl = await getSpotifyCoverUrl(listen);
+                if (!art.isConnected) return;
+                if (coverUrl) art.src = coverUrl;
+                else art.replaceWith(createPlaceholder());
             }
+
+            art.onerror = () => {
+                if (coverArtIndex < coverArtUrls.length) {
+                    art.src = coverArtUrls[coverArtIndex++];
+                } else {
+                    loadSpotifyFallback();
+                }
+            };
+            item.append(art);
+            if (coverArtUrls.length) art.src = coverArtUrls[coverArtIndex++];
+            else loadSpotifyFallback();
 
             const icon = document.createElement("span");
             icon.className = `listenbrainz-icon ${isNowPlaying ? "playing" : "paused"}`;
