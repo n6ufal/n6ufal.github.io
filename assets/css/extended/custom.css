@@ -818,33 +818,27 @@ hr {
 }
 
 /* ══════════════════════════════════════════
-   LASTFM WIDGET
+   LISTENBRAINZ WIDGET
 ══════════════════════════════════════════ */
 
-.lastfm-widget {
+.listenbrainz-widget {
     margin-top: 1.5rem;
     text-align: center;
 }
 
-.lastfm-controls {
-    display: flex;
-    gap: 4px;
-    justify-content: center;
-    margin-bottom: 8px;
-}
-
-.lastfm-content {
+.listenbrainz-content {
     display: block;
 }
 
-.lastfm-loading,
-.lastfm-error {
+.listenbrainz-loading,
+.listenbrainz-error,
+.listenbrainz-empty {
     font-family: var(--font-ui);
     font-size: 0.85rem;
     color: var(--secondary);
 }
 
-.lastfm-header {
+.listenbrainz-header {
     font-family: var(--font-ui);
     font-size: 0.8rem;
     font-weight: 600;
@@ -857,13 +851,13 @@ hr {
         0 0 14px rgba(0, 0, 0, 0.6);
 }
 
-.lastfm-list {
+.listenbrainz-list {
     list-style: none;
     padding: 0;
     margin: 0;
 }
 
-.lastfm-item {
+.listenbrainz-item {
     display: flex;
     align-items: center;
     gap: 0.35rem;
@@ -874,37 +868,37 @@ hr {
     transition: color 0.2s ease;
 }
 
-.lastfm-art {
+.listenbrainz-art,
+.listenbrainz-art--placeholder {
     width: 32px;
     height: 32px;
     border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.listenbrainz-art {
     object-fit: cover;
-    flex-shrink: 0;
 }
 
-.lastfm-art--placeholder {
-    width: 32px;
-    height: 32px;
-    border-radius: 3px;
+.listenbrainz-art--placeholder {
     background: var(--tertiary);
-    flex-shrink: 0;
 }
 
-.lastfm-icon {
+.listenbrainz-icon {
     margin-right: 0.2rem;
     transition: color 0.2s ease;
     flex-shrink: 0;
 }
 
-.lastfm-icon.playing {
+.listenbrainz-icon.playing {
     color: var(--accent);
 }
 
-.lastfm-icon.paused {
+.listenbrainz-icon.paused {
     color: var(--secondary);
 }
 
-.lastfm-track {
+.listenbrainz-track {
     color: var(--primary);
     text-decoration: none;
     font-weight: 400;
@@ -914,21 +908,21 @@ hr {
         0 0 12px rgba(0, 0, 0, 0.5);
 }
 
-.lastfm-item:hover .lastfm-track {
+.listenbrainz-item:hover .listenbrainz-track {
     color: var(--accent);
     text-decoration: underline;
 }
 
-.lastfm-item:hover .lastfm-icon.playing,
-.lastfm-item:hover .lastfm-icon.paused {
+.listenbrainz-item:hover .listenbrainz-icon.playing,
+.listenbrainz-item:hover .listenbrainz-icon.paused {
     color: var(--accent);
 }
 
-.lastfm-item:hover .lastfm-artist {
+.listenbrainz-item:hover .listenbrainz-artist {
     color: var(--accent);
 }
 
-.lastfm-artist {
+.listenbrainz-artist {
     color: var(--secondary);
     transition: color 0.2s ease;
     text-shadow:
