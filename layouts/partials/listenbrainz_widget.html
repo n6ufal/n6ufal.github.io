@@ -11,6 +11,8 @@
         const PROFILE_URL = `https://listenbrainz.org/user/${encodeURIComponent(USER)}`;
         const container = document.getElementById("listenbrainz-tracks");
         let isLoading = false;
+        let hasLoadedData = false;
+        let lastRenderedKey = null;
 
         async function fetchJson(url) {
             const response = await fetch(url);
@@ -44,30 +46,50 @@
                 );
         }
 
+        const SPOTIFY_ID_PATTERN = /^[A-Za-z0-9]{22}$/;
+
+        function normalizeSpotifyItem(value, defaultType = "") {
+            if (typeof value !== "string") return "";
+            const candidate = value.trim();
+            if (!candidate) return "";
+
+            const uriMatch = candidate.match(
+                /^spotify:(track|album):([A-Za-z0-9]{22})$/,
+            );
+            if (uriMatch) {
+                return `https://open.spotify.com/${uriMatch[1]}/${uriMatch[2]}`;
+            }
+
+            if (defaultType && SPOTIFY_ID_PATTERN.test(candidate)) {
+                return `https://open.spotify.com/${defaultType}/${candidate}`;
+            }
+
+            try {
+                const url = new URL(candidate);
+                const match = url.pathname.match(
+                    /^\/(track|album)\/([A-Za-z0-9]{22})\/?$/,
+                );
+                if (
+                    url.protocol === "https:" &&
+                    url.hostname === "open.spotify.com" &&
+                    match
+                ) {
+                    return `https://open.spotify.com/${match[1]}/${match[2]}`;
+                }
+            } catch {
+                // Ignore non-URL or unsupported source metadata.
+            }
+
+            return "";
+        }
+
         function getSpotifyItemUrl(listen) {
             const additionalInfo = listen.track_metadata?.additional_info || {};
-            for (const value of [
-                additionalInfo.spotify_id,
-                additionalInfo.origin_url,
-                additionalInfo.spotify_album_id,
-            ]) {
-                try {
-                    const url = new URL(value);
-                    const match = url.pathname.match(
-                        /^\/(track|album)\/([A-Za-z0-9]+)\/?$/,
-                    );
-                    if (
-                        url.protocol === "https:" &&
-                        url.hostname === "open.spotify.com" &&
-                        match
-                    ) {
-                        return `https://open.spotify.com/${match[1]}/${match[2]}`;
-                    }
-                } catch {
-                    // Ignore non-URL or unsupported source metadata.
-                }
-            }
-            return "";
+            return (
+                normalizeSpotifyItem(additionalInfo.spotify_id, "track") ||
+                normalizeSpotifyItem(additionalInfo.origin_url) ||
+                normalizeSpotifyItem(additionalInfo.spotify_album_id, "album")
+            );
         }
 
         async function getSpotifyCoverUrl(listen) {
@@ -101,10 +123,15 @@
             return spotifyCoverCache.get(itemUrl);
         }
 
-        function createPlaceholder() {
+        function createPlaceholder(trackName) {
             const placeholder = document.createElement("span");
             placeholder.className =
                 "listenbrainz-art listenbrainz-art--placeholder";
+            placeholder.setAttribute("role", "img");
+            placeholder.setAttribute(
+                "aria-label",
+                `${trackName} album artwork unavailable`,
+            );
             return placeholder;
         }
 
@@ -126,14 +153,14 @@
 
             async function loadSpotifyFallback() {
                 if (spotifyFallbackStarted) {
-                    art.replaceWith(createPlaceholder());
+                    art.replaceWith(createPlaceholder(trackName));
                     return;
                 }
                 spotifyFallbackStarted = true;
                 const coverUrl = await getSpotifyCoverUrl(listen);
                 if (!art.isConnected) return;
                 if (coverUrl) art.src = coverUrl;
-                else art.replaceWith(createPlaceholder());
+                else art.replaceWith(createPlaceholder(trackName));
             }
 
             art.onerror = () => {
@@ -166,6 +193,28 @@
             item.append(link);
 
             return item;
+        }
+
+        function getRenderKey(listens) {
+            return JSON.stringify(
+                listens.map((listen) => {
+                    const metadata = listen.track_metadata || {};
+                    const mapping = metadata.mbid_mapping || {};
+                    const additionalInfo = metadata.additional_info || {};
+                    return {
+                        playingNow: listen.playing_now === true,
+                        listenedAt: listen.listened_at || null,
+                        trackName: metadata.track_name || "Unknown track",
+                        artistName: metadata.artist_name || "Unknown artist",
+                        recordingMbid: mapping.recording_mbid || "",
+                        caaReleaseMbid: mapping.caa_release_mbid || "",
+                        releaseMbid: mapping.release_mbid || "",
+                        spotifyId: additionalInfo.spotify_id || "",
+                        originUrl: additionalInfo.origin_url || "",
+                        spotifyAlbumId: additionalInfo.spotify_album_id || "",
+                    };
+                }),
+            );
         }
 
         function renderTracks(listens) {
@@ -208,9 +257,35 @@
                     ...recentListens,
                 ].slice(0, 5);
 
-                renderTracks(listens);
+                const renderKey = getRenderKey(listens);
+                if (renderKey !== lastRenderedKey) {
+                    renderTracks(listens);
+                    lastRenderedKey = renderKey;
+                }
+                hasLoadedData = true;
+                container
+                    .querySelector(".listenbrainz-refresh-error")
+                    ?.remove();
             } catch {
-                container.innerHTML = `<p class="listenbrainz-error">Couldn't load data.</p>`;
+                if (hasLoadedData) {
+                    let notice = container.querySelector(
+                        ".listenbrainz-refresh-error",
+                    );
+                    if (!notice) {
+                        notice = document.createElement("p");
+                        notice.className =
+                            "listenbrainz-error listenbrainz-refresh-error";
+                        notice.setAttribute("role", "status");
+                        container.append(notice);
+                    }
+                    notice.textContent =
+                        "Couldn't refresh; showing the last loaded tracks.";
+                } else {
+                    const error = document.createElement("p");
+                    error.className = "listenbrainz-error";
+                    error.textContent = "Couldn't load data.";
+                    container.replaceChildren(error);
+                }
             } finally {
                 isLoading = false;
             }

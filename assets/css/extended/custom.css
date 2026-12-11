@@ -881,7 +881,20 @@ hr {
 }
 
 .listenbrainz-art--placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: var(--tertiary);
+    color: var(--secondary);
+    font-size: 1.1rem;
+}
+
+.listenbrainz-art--placeholder::before {
+    content: "♪";
+}
+
+.listenbrainz-refresh-error {
+    margin-top: 0.5rem;
 }
 
 .listenbrainz-icon {

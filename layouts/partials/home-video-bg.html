@@ -38,9 +38,15 @@
             const start = performance.now();
 
             function step(now) {
-                const progress = Math.min((now - start) / FADE_MS, 1);
+                const progress = Math.max(
+                    0,
+                    Math.min((now - start) / FADE_MS, 1),
+                );
                 const eased = 1 - Math.pow(1 - progress, 3);
-                video.volume = from + (target - from) * eased;
+                video.volume = Math.max(
+                    0,
+                    Math.min(1, from + (target - from) * eased),
+                );
 
                 if (progress < 1) {
                     fadeFrame = requestAnimationFrame(step);
