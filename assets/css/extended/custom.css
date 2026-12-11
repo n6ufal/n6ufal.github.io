@@ -912,8 +912,11 @@ hr {
 }
 
 .listenbrainz-track {
+    min-width: 0;
     color: var(--primary);
+    text-align: left;
     text-decoration: none;
+    overflow-wrap: anywhere;
     font-weight: 400;
     transition: color 0.2s ease;
     text-shadow:
