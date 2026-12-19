@@ -878,6 +878,7 @@ hr {
 
 .listenbrainz-art {
     object-fit: cover;
+    background: var(--tertiary);
 }
 
 .listenbrainz-art--placeholder {

@@ -11,7 +11,9 @@
         const PROFILE_URL = `https://listenbrainz.org/user/${encodeURIComponent(USER)}`;
         const container = document.getElementById("listenbrainz-tracks");
         let isLoading = false;
-        let hasLoadedData = false;
+        let refreshRound = 0;
+        let recentListens = null;
+        let nowPlayingListen = null;
         let lastRenderedKey = null;
 
         async function fetchJson(url) {
@@ -83,19 +85,19 @@
             return "";
         }
 
-        function getSpotifyItemUrl(listen) {
+        function getSpotifyUrlCandidates(listen) {
             const additionalInfo = listen.track_metadata?.additional_info || {};
-            return (
-                normalizeSpotifyItem(additionalInfo.spotify_id, "track") ||
-                normalizeSpotifyItem(additionalInfo.origin_url) ||
-                normalizeSpotifyItem(additionalInfo.spotify_album_id, "album")
-            );
+            const urlRels = listen.track_metadata?.mbid_mapping?.url_rels || [];
+            const candidates = [
+                normalizeSpotifyItem(additionalInfo.spotify_id, "track"),
+                normalizeSpotifyItem(additionalInfo.origin_url),
+                normalizeSpotifyItem(additionalInfo.spotify_album_id, "album"),
+                ...urlRels.map((rel) => normalizeSpotifyItem(rel?.url)),
+            ];
+            return [...new Set(candidates.filter(Boolean))];
         }
 
-        async function getSpotifyCoverUrl(listen) {
-            const itemUrl = getSpotifyItemUrl(listen);
-            if (!itemUrl) return "";
-
+        async function getSpotifyCoverUrl(itemUrl) {
             if (!spotifyCoverCache.has(itemUrl)) {
                 const coverPromise = fetch(
                     `https://open.spotify.com/oembed?url=${encodeURIComponent(itemUrl)}`,
@@ -145,34 +147,56 @@
 
             const art = document.createElement("img");
             art.className = "listenbrainz-art";
-            art.alt = `${trackName} album art`;
-            art.loading = "lazy";
-            const coverArtUrls = getCoverArtUrls(listen);
-            let coverArtIndex = 0;
-            let spotifyFallbackStarted = false;
+            art.alt = "";
+            art.decoding = "async";
 
-            async function loadSpotifyFallback() {
-                if (spotifyFallbackStarted) {
-                    art.replaceWith(createPlaceholder(trackName));
-                    return;
+            const spotifyUrls = getSpotifyUrlCandidates(listen);
+            const coverArtUrls = getCoverArtUrls(listen);
+            let spotifyIndex = 0;
+            let coverArtIndex = 0;
+            let activeStage = "";
+            let finished = false;
+
+            function showPlaceholder() {
+                if (finished || !art.isConnected) return;
+                finished = true;
+                art.replaceWith(createPlaceholder(trackName));
+            }
+
+            function tryNextCoverArt() {
+                if (finished || !art.isConnected) return;
+                if (coverArtIndex < coverArtUrls.length) {
+                    activeStage = "coverart";
+                    art.src = coverArtUrls[coverArtIndex++];
+                } else {
+                    showPlaceholder();
                 }
-                spotifyFallbackStarted = true;
-                const coverUrl = await getSpotifyCoverUrl(listen);
-                if (!art.isConnected) return;
-                if (coverUrl) art.src = coverUrl;
-                else art.replaceWith(createPlaceholder(trackName));
+            }
+
+            async function tryNextSpotify() {
+                while (spotifyIndex < spotifyUrls.length) {
+                    const coverUrl = await getSpotifyCoverUrl(
+                        spotifyUrls[spotifyIndex++],
+                    );
+                    if (finished || !art.isConnected) return;
+                    if (coverUrl) {
+                        activeStage = "spotify";
+                        art.src = coverUrl;
+                        return;
+                    }
+                }
+                tryNextCoverArt();
             }
 
             art.onerror = () => {
-                if (coverArtIndex < coverArtUrls.length) {
-                    art.src = coverArtUrls[coverArtIndex++];
-                } else {
-                    loadSpotifyFallback();
-                }
+                if (finished || !art.isConnected) return;
+                if (activeStage === "spotify") tryNextSpotify();
+                else tryNextCoverArt();
             };
+
             item.append(art);
-            if (coverArtUrls.length) art.src = coverArtUrls[coverArtIndex++];
-            else loadSpotifyFallback();
+            if (spotifyUrls.length) tryNextSpotify();
+            else tryNextCoverArt();
 
             const icon = document.createElement("span");
             icon.className = `listenbrainz-icon ${isNowPlaying ? "playing" : "paused"}`;
@@ -212,6 +236,7 @@
                         spotifyId: additionalInfo.spotify_id || "",
                         originUrl: additionalInfo.origin_url || "",
                         spotifyAlbumId: additionalInfo.spotify_album_id || "",
+                        spotifyUrls: getSpotifyUrlCandidates(listen).join("|"),
                     };
                 }),
             );
@@ -239,55 +264,80 @@
             container.append(header, list);
         }
 
+        function getCombinedListens() {
+            return [
+                ...(nowPlayingListen ? [nowPlayingListen] : []),
+                ...(recentListens || []),
+            ].slice(0, 5);
+        }
+
+        function renderIfChanged() {
+            const listens = getCombinedListens();
+            const renderKey = getRenderKey(listens);
+            if (renderKey !== lastRenderedKey) {
+                renderTracks(listens);
+                lastRenderedKey = renderKey;
+            }
+        }
+
+        function showRecentError() {
+            if (recentListens !== null) {
+                let notice = container.querySelector(
+                    ".listenbrainz-refresh-error",
+                );
+                if (!notice) {
+                    notice = document.createElement("p");
+                    notice.className =
+                        "listenbrainz-error listenbrainz-refresh-error";
+                    notice.setAttribute("role", "status");
+                    container.append(notice);
+                }
+                notice.textContent =
+                    "Couldn't refresh; showing the last loaded tracks.";
+            } else {
+                const error = document.createElement("p");
+                error.className = "listenbrainz-error";
+                error.textContent = "Couldn't load data.";
+                container.replaceChildren(error);
+            }
+        }
+
         async function fetchData() {
             if (isLoading) return;
             isLoading = true;
+            const round = ++refreshRound;
+
+            const recentTask = fetchJson(`${API_ROOT}/listens?count=5`)
+                .then((recentData) => {
+                    if (round !== refreshRound) return;
+                    recentListens = recentData.payload?.listens || [];
+                    container
+                        .querySelector(".listenbrainz-refresh-error")
+                        ?.remove();
+                    renderIfChanged();
+                })
+                .catch(() => {
+                    if (round !== refreshRound) return;
+                    showRecentError();
+                });
+
+            const nowPlayingTask = fetchJson(`${API_ROOT}/playing-now`)
+                .then((playingData) => {
+                    if (round !== refreshRound) return;
+                    nowPlayingListen =
+                        playingData?.payload?.listens?.find(
+                            (listen) => listen.playing_now,
+                        ) || null;
+                    if (recentListens !== null) renderIfChanged();
+                })
+                .catch(() => {
+                    // Now-playing is optional; keep the recently played list as is.
+                });
 
             try {
-                const [recentData, playingData] = await Promise.all([
-                    fetchJson(`${API_ROOT}/listens?count=5`),
-                    fetchJson(`${API_ROOT}/playing-now`).catch(() => null),
-                ]);
-                const recentListens = recentData.payload?.listens || [];
-                const nowPlaying = playingData?.payload?.listens?.find(
-                    (listen) => listen.playing_now,
-                );
-                const listens = [
-                    ...(nowPlaying ? [nowPlaying] : []),
-                    ...recentListens,
-                ].slice(0, 5);
-
-                const renderKey = getRenderKey(listens);
-                if (renderKey !== lastRenderedKey) {
-                    renderTracks(listens);
-                    lastRenderedKey = renderKey;
-                }
-                hasLoadedData = true;
-                container
-                    .querySelector(".listenbrainz-refresh-error")
-                    ?.remove();
-            } catch {
-                if (hasLoadedData) {
-                    let notice = container.querySelector(
-                        ".listenbrainz-refresh-error",
-                    );
-                    if (!notice) {
-                        notice = document.createElement("p");
-                        notice.className =
-                            "listenbrainz-error listenbrainz-refresh-error";
-                        notice.setAttribute("role", "status");
-                        container.append(notice);
-                    }
-                    notice.textContent =
-                        "Couldn't refresh; showing the last loaded tracks.";
-                } else {
-                    const error = document.createElement("p");
-                    error.className = "listenbrainz-error";
-                    error.textContent = "Couldn't load data.";
-                    container.replaceChildren(error);
-                }
+                await Promise.allSettled([recentTask, nowPlayingTask]);
             } finally {
-                isLoading = false;
+                if (round === refreshRound) isLoading = false;
             }
         }
 
