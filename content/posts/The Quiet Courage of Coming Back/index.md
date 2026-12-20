@@ -5,7 +5,7 @@ draft: false
 tags: ["personal"]
 cover:
   image: somatic.jpg
-  alt: cover
+  alt: "Cover image for The Quiet Courage of Coming Back"
   relative: true
 ---
 

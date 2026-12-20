@@ -5,7 +5,7 @@ draft: false
 tags: ["personal"]
 cover:
   image: "cats.jpg"
-  alt: "cover"
+  alt: "Cover image for Do you remember your lucky number"
   relative: true
 ---
 

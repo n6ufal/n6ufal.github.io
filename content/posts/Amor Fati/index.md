@@ -5,7 +5,7 @@ draft: false
 tags: ["philosophy"]
 cover:
   image: "amorfati.jpg"
-  alt: "cover"
+  alt: "Cover image for Amor Fati"
   relative: true
 ---
 

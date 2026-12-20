@@ -5,7 +5,7 @@ draft: false
 tags: ["personal"]
 cover:
   image: "birds.jpg"
-  alt: "cover"
+  alt: "Cover image for I Miss Being Certain"
   relative: true
 ---
 

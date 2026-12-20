@@ -5,7 +5,7 @@ draft: false
 tags: ["personal"]
 cover:
   image: witness.jpg
-  alt: cover
+  alt: "Cover image for Understanding Isn’t Agreement"
   relative: true
 ---
 

@@ -31,6 +31,16 @@
     text-align: center;
 }
 
+.entry-overlay:focus {
+    outline: none;
+}
+
+.entry-overlay:focus-visible .entry-overlay__text {
+    outline: 2px solid var(--accent);
+    outline-offset: 10px;
+    border-radius: 4px;
+}
+
 .entry-overlay__text {
     font-size: 2rem;
     font-weight: 300;

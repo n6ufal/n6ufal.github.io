@@ -5,7 +5,7 @@ draft: false
 tags: ["code"]
 cover:
   image: "gengar.jpg"
-  alt: "cover"
+  alt: "Cover image for What Happens When You Take a Word Game Too Seriously"
   relative: true
 ---
 
@@ -86,7 +86,7 @@ The next part gets technical. If you're here for the takeaway, skip ahead to [Wh
 
 The first version of what became Letter Demon was embarrassingly simple: a Python lookup tool with a bare-bones window, an input box, a button, and a list of results. Type a prefix, get every matching word.
 
-![The first lookup tool](image.jpg?width=300)
+![The first lookup tool](image.jpg)
 
 The problem was that it worked too slowly.
 

@@ -1,5 +1,11 @@
 {{- if .IsHome }}
-<div class="entry-overlay" id="entryOverlay">
+<div
+    class="entry-overlay"
+    id="entryOverlay"
+    role="button"
+    tabindex="0"
+    aria-label="Enter site"
+>
     <div class="entry-overlay__content">
         <span class="entry-overlay__text">Click Anywhere</span>
     </div>
@@ -13,8 +19,12 @@
         const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!@#$%^&*?";
         const finalText = (textEl.textContent || "").trim();
         const TOTAL_FRAMES = 20;
+        const reduceMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+        ).matches;
         let frame = 0;
         let rafId = null;
+        let dismissed = false;
 
         // Build per-character spans
         textEl.textContent = "";
@@ -57,34 +67,55 @@
         }
 
         function dismiss(e) {
+            if (dismissed) return;
+            dismissed = true;
             if (rafId) cancelAnimationFrame(rafId);
             rafId = null;
             resolve();
 
+            const hasPoint = typeof e.clientX === "number";
+            const x = hasPoint ? e.clientX : window.innerWidth / 2;
+            const y = hasPoint ? e.clientY : window.innerHeight / 2;
+
+            function enterSite() {
+                overlay.style.display = "none";
+                if (window.playVideoWithSound) window.playVideoWithSound();
+            }
+
+            if (reduceMotion) {
+                enterSite();
+                return;
+            }
+
             const ripple = document.createElement("div");
             ripple.className = "entry-overlay__ripple";
-            ripple.style.setProperty("--x", e.clientX + "px");
-            ripple.style.setProperty("--y", e.clientY + "px");
+            ripple.style.setProperty("--x", x + "px");
+            ripple.style.setProperty("--y", y + "px");
             overlay.appendChild(ripple);
 
             const coords = document.createElement("div");
             coords.className = "entry-overlay__coords";
-            coords.textContent = "[" + e.clientX + ", " + e.clientY + "]";
-            coords.style.setProperty("--x", e.clientX + "px");
-            coords.style.setProperty("--y", e.clientY + "px");
+            coords.textContent = "[" + Math.round(x) + ", " + Math.round(y) + "]";
+            coords.style.setProperty("--x", x + "px");
+            coords.style.setProperty("--y", y + "px");
             overlay.appendChild(coords);
 
             requestAnimationFrame(function () {
                 overlay.classList.add("entry-overlay--dismissed");
-                setTimeout(function () {
-                    overlay.style.display = "none";
-                    if (window.playVideoWithSound) window.playVideoWithSound();
-                }, 600);
+                setTimeout(enterSite, 600);
             });
         }
 
-        rafId = requestAnimationFrame(scramble);
-        overlay.addEventListener("click", dismiss, { once: true });
+        if (!reduceMotion) rafId = requestAnimationFrame(scramble);
+        else resolve();
+
+        overlay.addEventListener("click", dismiss);
+        overlay.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                dismiss(e);
+            }
+        });
     })();
 </script>
 {{- end }}

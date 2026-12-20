@@ -5,7 +5,7 @@ draft: false
 tags: ["meta", "personal"]
 cover:
   image: "tinkerer.jpg"
-  alt: "cover"
+  alt: "Cover image for Hello World"
   relative: true
 ---
 

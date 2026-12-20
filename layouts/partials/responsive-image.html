@@ -1,0 +1,48 @@
+{{- $res := .res -}}
+{{- $widths := slice -}}
+{{- range slice 400 720 1000 -}}
+    {{- if lt . $res.Width -}}
+        {{- $widths = $widths | append . -}}
+    {{- end -}}
+{{- end -}}
+{{- $maxWidth := $res.Width -}}
+{{- if gt $maxWidth 1000 -}}
+    {{- $maxWidth = 1000 -}}
+{{- end -}}
+{{- if not (in $widths $maxWidth) -}}
+    {{- $widths = $widths | append $maxWidth -}}
+{{- end -}}
+{{- $srcset := slice -}}
+{{- $fallback := "" -}}
+{{- range $widths -}}
+    {{- $variant := $res.Resize (printf "%dx webp q82" .) -}}
+    {{- $srcset = $srcset | append (printf "%s %dw" $variant.RelPermalink $variant.Width) -}}
+    {{- $fallback = $variant.RelPermalink -}}
+{{- end -}}
+{{- $img := dict
+    "alt" (.alt | default "")
+    "decoding" "async"
+    "height" $res.Height
+    "loading" (.loading | default "lazy")
+    "sizes" (.sizes | default "(min-width: 768px) 720px, 100vw")
+    "src" $fallback
+    "srcset" (delimit $srcset ", ")
+    "width" $res.Width
+-}}
+{{- with .class -}}
+    {{- $img = merge $img (dict "class" .) -}}
+{{- end -}}
+{{- with .title -}}
+    {{- if ne . "" -}}
+        {{- $img = merge $img (dict "title" .) -}}
+    {{- end -}}
+{{- end -}}
+{{- with .attrs -}}
+    {{- $img = merge $img . -}}
+{{- end -}}
+<img
+    {{- range $k, $v := $img -}}
+        {{- if $v -}}
+            {{- printf " %s=%q" $k (printf "%v" $v) | safeHTMLAttr -}}
+        {{- end -}}
+    {{- end -}}>

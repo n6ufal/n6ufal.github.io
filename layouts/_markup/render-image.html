@@ -1,0 +1,29 @@
+{{- $u := urls.Parse .Destination -}}
+{{- $src := $u.String -}}
+{{- $processed := false -}}
+{{- if not $u.IsAbs -}}
+    {{- $path := strings.TrimPrefix "./" $u.Path -}}
+    {{- with or (.PageInner.Resources.Get $path) (resources.Get $path) -}}
+        {{- if and (eq .ResourceType "image") (in (slice "jpeg" "jpg" "png" "webp") .MediaType.SubType) -}}
+            {{- partial "responsive-image.html" (dict "res" . "alt" $.Text "title" $.Title "attrs" $.Attributes) -}}
+            {{- $processed = true -}}
+        {{- else -}}
+            {{- $src = .RelPermalink -}}
+            {{- with $u.RawQuery -}}
+                {{- $src = printf "%s?%s" $src . -}}
+            {{- end -}}
+            {{- with $u.Fragment -}}
+                {{- $src = printf "%s#%s" $src . -}}
+            {{- end -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
+{{- if not $processed -}}
+    {{- $attributes := merge .Attributes (dict "alt" .Text "src" $src "title" (.Title | transform.HTMLEscape) "loading" "lazy") -}}
+    <img
+    {{- range $k, $v := $attributes -}}
+        {{- if $v -}}
+            {{- printf " %s=%q" $k $v | safeHTMLAttr -}}
+        {{- end -}}
+    {{- end -}}>
+{{- end -}}
