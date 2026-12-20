@@ -9,12 +9,33 @@
         const USER = "{{ site.Params.listenbrainzUser }}";
         const API_ROOT = `https://api.listenbrainz.org/1/user/${encodeURIComponent(USER)}`;
         const PROFILE_URL = `https://listenbrainz.org/user/${encodeURIComponent(USER)}`;
+        const LIST_CACHE_KEY = "listenbrainz:last-listens:v1";
+        const SPOTIFY_COVER_CACHE_KEY = "listenbrainz:spotify-covers:v1";
+        const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
         const container = document.getElementById("listenbrainz-tracks");
+        const rows = new Map();
         let isLoading = false;
         let refreshRound = 0;
         let recentListens = null;
         let nowPlayingListen = null;
         let lastRenderedKey = null;
+
+        function readStorage(key) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function writeStorage(key, value) {
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+            } catch {
+                // Storage may be unavailable or full; caching is best effort.
+            }
+        }
 
         async function fetchJson(url) {
             const response = await fetch(url);
@@ -32,7 +53,6 @@
                 : PROFILE_URL;
         }
 
-        const spotifyCoverCache = new Map();
         const MBID_PATTERN =
             /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -97,8 +117,24 @@
             return [...new Set(candidates.filter(Boolean))];
         }
 
-        async function getSpotifyCoverUrl(itemUrl) {
-            if (!spotifyCoverCache.has(itemUrl)) {
+        const spotifyCoverPromises = new Map();
+        const spotifyCoverStore = (() => {
+            const stored = readStorage(SPOTIFY_COVER_CACHE_KEY);
+            return stored && typeof stored === "object" ? stored : {};
+        })();
+
+        function getSpotifyCoverUrl(itemUrl) {
+            const cached = spotifyCoverStore[itemUrl];
+            if (
+                cached &&
+                cached.url &&
+                typeof cached.savedAt === "number" &&
+                Date.now() - cached.savedAt < CACHE_TTL_MS
+            ) {
+                return Promise.resolve(cached.url);
+            }
+
+            if (!spotifyCoverPromises.has(itemUrl)) {
                 const coverPromise = fetch(
                     `https://open.spotify.com/oembed?url=${encodeURIComponent(itemUrl)}`,
                 )
@@ -118,105 +154,158 @@
                             ? thumbnail.href
                             : "";
                     })
+                    .then((url) => {
+                        if (url) {
+                            spotifyCoverStore[itemUrl] = {
+                                url,
+                                savedAt: Date.now(),
+                            };
+                            writeStorage(
+                                SPOTIFY_COVER_CACHE_KEY,
+                                spotifyCoverStore,
+                            );
+                        }
+                        return url;
+                    })
                     .catch(() => "");
-                spotifyCoverCache.set(itemUrl, coverPromise);
+                spotifyCoverPromises.set(itemUrl, coverPromise);
             }
 
-            return spotifyCoverCache.get(itemUrl);
+            return spotifyCoverPromises.get(itemUrl);
         }
 
-        function createPlaceholder(trackName) {
+        function createPlaceholder(trackName, unavailable = false) {
             const placeholder = document.createElement("span");
             placeholder.className =
                 "listenbrainz-art listenbrainz-art--placeholder";
             placeholder.setAttribute("role", "img");
             placeholder.setAttribute(
                 "aria-label",
-                `${trackName} album artwork unavailable`,
+                unavailable
+                    ? `${trackName} album artwork unavailable`
+                    : `${trackName} album artwork`,
             );
             return placeholder;
         }
 
-        function renderTrack(listen) {
-            const metadata = listen.track_metadata || {};
-            const trackName = metadata.track_name || "Unknown track";
-            const artistName = metadata.artist_name || "Unknown artist";
-            const isNowPlaying = listen.playing_now === true;
-            const item = document.createElement("li");
-            item.className = "listenbrainz-item";
-
-            const art = document.createElement("img");
-            art.className = "listenbrainz-art";
-            art.alt = "";
-            art.decoding = "async";
-
+        function loadArtwork(listen, trackName, slot, placeholder) {
             const spotifyUrls = getSpotifyUrlCandidates(listen);
             const coverArtUrls = getCoverArtUrls(listen);
             let spotifyIndex = 0;
             let coverArtIndex = 0;
-            let activeStage = "";
-            let finished = false;
+            let cancelled = false;
 
-            function showPlaceholder() {
-                if (finished || !art.isConnected) return;
-                finished = true;
-                art.replaceWith(createPlaceholder(trackName));
+            function tryImage(url, onError) {
+                if (cancelled) return;
+                const img = document.createElement("img");
+                img.className = "listenbrainz-art";
+                img.alt = "";
+                img.decoding = "async";
+                img.onload = () => {
+                    if (cancelled) return;
+                    slot.replaceChildren(img);
+                };
+                img.onerror = () => {
+                    if (cancelled) return;
+                    onError();
+                };
+                img.src = url;
             }
 
-            function tryNextCoverArt() {
-                if (finished || !art.isConnected) return;
+            function tryCoverArt() {
+                if (cancelled) return;
                 if (coverArtIndex < coverArtUrls.length) {
-                    activeStage = "coverart";
-                    art.src = coverArtUrls[coverArtIndex++];
+                    tryImage(coverArtUrls[coverArtIndex++], tryCoverArt);
                 } else {
-                    showPlaceholder();
+                    placeholder.setAttribute(
+                        "aria-label",
+                        `${trackName} album artwork unavailable`,
+                    );
                 }
             }
 
-            async function tryNextSpotify() {
+            async function trySpotify() {
                 while (spotifyIndex < spotifyUrls.length) {
                     const coverUrl = await getSpotifyCoverUrl(
                         spotifyUrls[spotifyIndex++],
                     );
-                    if (finished || !art.isConnected) return;
+                    if (cancelled) return;
                     if (coverUrl) {
-                        activeStage = "spotify";
-                        art.src = coverUrl;
+                        tryImage(coverUrl, trySpotify);
                         return;
                     }
                 }
-                tryNextCoverArt();
+                tryCoverArt();
             }
 
-            art.onerror = () => {
-                if (finished || !art.isConnected) return;
-                if (activeStage === "spotify") tryNextSpotify();
-                else tryNextCoverArt();
-            };
+            if (spotifyUrls.length) trySpotify();
+            else tryCoverArt();
 
-            item.append(art);
-            if (spotifyUrls.length) tryNextSpotify();
-            else tryNextCoverArt();
+            return () => {
+                cancelled = true;
+            };
+        }
+
+        function updateRow(row, listen) {
+            const metadata = listen.track_metadata || {};
+            const trackName = metadata.track_name || "Unknown track";
+            const artistName = metadata.artist_name || "Unknown artist";
+            const isNowPlaying = listen.playing_now === true;
+
+            row.titleNode.nodeValue = trackName;
+            row.artist.textContent = ` — ${artistName}`;
+            row.link.href = getRecordingUrl(listen);
+            row.icon.className = `listenbrainz-icon ${isNowPlaying ? "playing" : "paused"}`;
+            row.icon.textContent = isNowPlaying ? "▶" : "♪";
+        }
+
+        function createRow(listen) {
+            const metadata = listen.track_metadata || {};
+            const trackName = metadata.track_name || "Unknown track";
+            const item = document.createElement("li");
+            item.className = "listenbrainz-item";
+
+            const slot = document.createElement("span");
+            slot.className = "listenbrainz-art-slot";
+            const placeholder = createPlaceholder(trackName);
+            slot.append(placeholder);
+            const cancelArtwork = loadArtwork(
+                listen,
+                trackName,
+                slot,
+                placeholder,
+            );
 
             const icon = document.createElement("span");
-            icon.className = `listenbrainz-icon ${isNowPlaying ? "playing" : "paused"}`;
-            icon.textContent = isNowPlaying ? "▶" : "♪";
-            item.append(icon);
-
             const link = document.createElement("a");
             link.className = "listenbrainz-track";
-            link.href = getRecordingUrl(listen);
             link.target = "_blank";
             link.rel = "noopener noreferrer";
-            link.append(document.createTextNode(trackName));
-
+            const titleNode = document.createTextNode("");
             const artist = document.createElement("span");
             artist.className = "listenbrainz-artist";
-            artist.textContent = ` — ${artistName}`;
-            link.append(artist);
-            item.append(link);
+            link.append(titleNode, artist);
 
-            return item;
+            item.append(slot, icon, link);
+
+            const row = { item, icon, link, titleNode, artist, cancelArtwork };
+            updateRow(row, listen);
+            return row;
+        }
+
+        function getListenKeys(listens) {
+            const seen = new Map();
+            return listens.map((listen) => {
+                const metadata = listen.track_metadata || {};
+                const base = [
+                    metadata.track_name || "Unknown track",
+                    metadata.artist_name || "Unknown artist",
+                    metadata.release_name || "",
+                ].join("\u0001");
+                const count = (seen.get(base) || 0) + 1;
+                seen.set(base, count);
+                return `${base}#${count}`;
+            });
         }
 
         function getRenderKey(listens) {
@@ -242,26 +331,60 @@
             );
         }
 
-        function renderTracks(listens) {
-            container.replaceChildren();
+        function writeCachedListens(listens) {
+            writeStorage(LIST_CACHE_KEY, {
+                savedAt: Date.now(),
+                listens,
+            });
+        }
 
+        function renderTracks(listens) {
             if (listens.length === 0) {
+                rows.forEach((row) => row.cancelArtwork());
+                rows.clear();
+                container.replaceChildren();
                 const empty = document.createElement("p");
                 empty.className = "listenbrainz-empty";
                 empty.textContent = "No recent listens.";
                 container.append(empty);
+                writeCachedListens([]);
                 return;
             }
 
-            const header = document.createElement("p");
-            header.className = "listenbrainz-header";
-            header.textContent = "Recently played";
+            let header = container.querySelector(".listenbrainz-header");
+            let list = container.querySelector(".listenbrainz-list");
+            if (!header || !list) {
+                header = document.createElement("p");
+                header.className = "listenbrainz-header";
+                header.textContent = "Recently played";
+                list = document.createElement("ul");
+                list.className = "listenbrainz-list";
+                container.replaceChildren(header, list);
+            }
 
-            const list = document.createElement("ul");
-            list.className = "listenbrainz-list";
-            listens.forEach((listen) => list.append(renderTrack(listen)));
+            const keys = getListenKeys(listens);
+            const usedKeys = new Set(keys);
+            listens.forEach((listen, index) => {
+                const key = keys[index];
+                let row = rows.get(key);
+                if (!row) {
+                    row = createRow(listen);
+                    rows.set(key, row);
+                } else {
+                    updateRow(row, listen);
+                }
+                list.append(row.item);
+            });
 
-            container.append(header, list);
+            for (const [key, row] of rows) {
+                if (!usedKeys.has(key)) {
+                    row.cancelArtwork();
+                    row.item.remove();
+                    rows.delete(key);
+                }
+            }
+
+            writeCachedListens(listens);
         }
 
         function getCombinedListens() {
@@ -339,6 +462,18 @@
             } finally {
                 if (round === refreshRound) isLoading = false;
             }
+        }
+
+        const cachedList = readStorage(LIST_CACHE_KEY);
+        if (
+            cachedList &&
+            Array.isArray(cachedList.listens) &&
+            cachedList.listens.length > 0 &&
+            typeof cachedList.savedAt === "number" &&
+            Date.now() - cachedList.savedAt < CACHE_TTL_MS
+        ) {
+            recentListens = cachedList.listens;
+            renderIfChanged();
         }
 
         fetchData();

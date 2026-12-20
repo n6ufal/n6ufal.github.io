@@ -868,6 +868,13 @@ hr {
     transition: color 0.2s ease;
 }
 
+.listenbrainz-art-slot {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    display: inline-flex;
+}
+
 .listenbrainz-art,
 .listenbrainz-art--placeholder {
     width: 32px;
