@@ -1,19 +1,9 @@
-/* ══════════════════════════════════════════
-   FONTS — loaded via layouts/partials/extend_head.html
-══════════════════════════════════════════ */
-
-/* ══════════════════════════════════════════
-   VARIABLES
-   Font roles + Nord palette + PaperMod theme tokens
-   Dark mode only (toggle disabled)
-══════════════════════════════════════════ */
-
+/* Font roles, Nord palette, and PaperMod theme tokens. Dark mode only. */
 :root {
   --font-ui: 'IBM Plex Sans', sans-serif;
   --font-editorial: 'IBM Plex Serif', serif;
   --font-mono: 'IBM Plex Mono', monospace;
 
-  /* Nord palette */
   --nord0: #2E3440;
   --nord1: #3B4252;
   --nord2: #434C5E;
@@ -31,7 +21,6 @@
   --nord14: #A3BE8C;
   --nord15: #B48EAD;
 
-  /* PaperMod theme tokens */
   --theme: #2E3440;
   --entry: #3B4252;
   --primary: #ECEFF4;
@@ -54,7 +43,6 @@ kbd {
   font-family: var(--font-mono);
 }
 
-/* UI: site title, profile name */
 header .logo a,
 .profile h1 {
   font-family: var(--font-ui);
@@ -62,15 +50,10 @@ header .logo a,
   letter-spacing: -0.02em;
 }
 
-
-/* ══════════════════════════════════════════
-   POST TYPOGRAPHY
-══════════════════════════════════════════ */
-
 .post-content {
   font-family: var(--font-ui);
   font-size: 1.0625rem;
-  /* 17px */
+
   line-height: 1.75;
   font-weight: 400;
 }
@@ -79,7 +62,6 @@ header .logo a,
   margin-bottom: 1.5rem;
 }
 
-/* Editorial: post body headings, article titles, list/archive titles */
 .post-content h1,
 .post-content h2,
 .post-content h3,
@@ -117,7 +99,6 @@ h1.post-title,
   font-size: 1.25rem;
 }
 
-/* Secondary text — color and sizing only; accent overrides live in custom.css */
 .post-meta,
 .post-footer,
 .breadcrumbs {
@@ -125,13 +106,6 @@ h1.post-title,
   font-weight: 300;
   color: var(--secondary);
 }
-
-
-/* ══════════════════════════════════════════
-   CODE BLOCKS
-   Inline code sizing + reset defined authoritatively
-   in custom.css to avoid cascade conflicts.
-══════════════════════════════════════════ */
 
 .post-content pre code {
   font-size: 0.875rem;

@@ -5,17 +5,24 @@
         {{ with .Content }}<div class="moodboard-description">{{ . }}</div>{{ end }}
     </header>
     {{ with resources.Match "moodboard/*" }}
+    {{- $count := len . }}
     <div class="moodboard-grid">
         {{ range $i, $img := . }}
         {{ $thumb := $img.Fill "480x600 webp q85" }}
         {{ $full := $img.Resize "1200x webp q85" }}
-        <img src="{{ $thumb.RelPermalink }}"
-             data-full="{{ $full.RelPermalink }}"
-             data-index="{{ $i }}"
-             width="{{ $thumb.Width }}"
-             height="{{ $thumb.Height }}"
-             alt=""
-             loading="lazy">
+        <button
+            type="button"
+            class="moodboard-item"
+            data-index="{{ $i }}"
+            aria-label="Open image {{ add $i 1 }} of {{ $count }}"
+        >
+            <img src="{{ $thumb.RelPermalink }}"
+                 data-full="{{ $full.RelPermalink }}"
+                 width="{{ $thumb.Width }}"
+                 height="{{ $thumb.Height }}"
+                 alt=""
+                 loading="lazy">
+        </button>
         {{ end }}
     </div>
     {{ end }}
@@ -27,8 +34,13 @@
     var images = Array.from(grid.querySelectorAll('img'));
     if (!images.length) return;
 
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var currentIndex = 0;
     var animating = false;
+    var closing = false;
+    var triggerEl = null;
+    var closeTimer = null;
+    var changeTimer = null;
 
     var lb = document.createElement('div');
     lb.className = 'moodboard-lightbox';
@@ -39,16 +51,19 @@
     lb.setAttribute('aria-label', 'Image viewer');
 
     var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
     closeBtn.className = 'moodboard-lightbox-close';
     closeBtn.innerHTML = '&times;';
     closeBtn.setAttribute('aria-label', 'Close');
 
     var prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
     prevBtn.className = 'moodboard-lightbox-prev';
     prevBtn.innerHTML = '&#8249;';
     prevBtn.setAttribute('aria-label', 'Previous');
 
     var nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
     nextBtn.className = 'moodboard-lightbox-next';
     nextBtn.innerHTML = '&#8250;';
     nextBtn.setAttribute('aria-label', 'Next');
@@ -70,27 +85,48 @@
     document.body.appendChild(lb);
 
     function open(index) {
+        clearTimeout(closeTimer);
+        closing = false;
         currentIndex = index;
         imgEl.src = getFullSrc(currentIndex);
         preloadAdjacent(currentIndex);
         updateCounter();
         updateNav();
         lb.hidden = false;
-        requestAnimationFrame(function () {
+        if (reduceMotion) {
             lb.classList.add('moodboard-lightbox--open');
+            imgEl.classList.add('moodboard-lightbox-img--visible');
+        } else {
             requestAnimationFrame(function () {
-                imgEl.classList.add('moodboard-lightbox-img--visible');
+                lb.classList.add('moodboard-lightbox--open');
+                requestAnimationFrame(function () {
+                    imgEl.classList.add('moodboard-lightbox-img--visible');
+                });
             });
-        });
+        }
+        closeBtn.focus({ preventScroll: true });
     }
 
     function close() {
+        if (lb.hidden || closing) return;
+        closing = true;
+        clearTimeout(changeTimer);
+        animating = false;
         imgEl.classList.remove('moodboard-lightbox-img--visible');
         lb.classList.remove('moodboard-lightbox--open');
-        setTimeout(function () {
+
+        function finish() {
             lb.hidden = true;
+            closing = false;
             imgEl.src = '';
-        }, 300);
+            if (triggerEl) {
+                triggerEl.focus({ preventScroll: true });
+                triggerEl = null;
+            }
+        }
+
+        if (reduceMotion) finish();
+        else closeTimer = setTimeout(finish, 300);
     }
 
     function prev() {
@@ -120,16 +156,18 @@
 
     function changeImage() {
         imgEl.classList.remove('moodboard-lightbox-img--visible');
-        setTimeout(function () {
+
+        function show() {
             imgEl.src = getFullSrc(currentIndex);
             preloadAdjacent(currentIndex);
             updateCounter();
             updateNav();
-            requestAnimationFrame(function () {
-                imgEl.classList.add('moodboard-lightbox-img--visible');
-                animating = false;
-            });
-        }, 250);
+            imgEl.classList.add('moodboard-lightbox-img--visible');
+            animating = false;
+        }
+
+        if (reduceMotion) show();
+        else changeTimer = setTimeout(show, 250);
     }
 
     function updateCounter() {
@@ -142,11 +180,19 @@
         nextBtn.style.display = show;
     }
 
+    function getFocusable() {
+        return [closeBtn, prevBtn, nextBtn].filter(function (el) {
+            return el.style.display !== 'none';
+        });
+    }
+
     grid.addEventListener('click', function (e) {
-        var img = e.target.closest('img');
-        if (!img) return;
-        var idx = parseInt(img.getAttribute('data-index'), 10);
-        if (!isNaN(idx)) open(idx);
+        var item = e.target.closest('.moodboard-item');
+        if (!item) return;
+        var idx = parseInt(item.getAttribute('data-index'), 10);
+        if (isNaN(idx)) return;
+        triggerEl = item;
+        open(idx);
     });
 
     closeBtn.addEventListener('click', function (e) {
@@ -169,10 +215,31 @@
     });
 
     document.addEventListener('keydown', function (e) {
-        if (!lb.hidden) {
-            if (e.key === 'Escape') close();
-            else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
-            else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+        if (lb.hidden) return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+        } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            prev();
+        } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            next();
+        } else if (e.key === 'Tab') {
+            var focusable = getFocusable();
+            if (!focusable.length) return;
+            var first = focusable[0];
+            var last = focusable[focusable.length - 1];
+            var active = document.activeElement;
+            if (e.shiftKey) {
+                if (active === first || !lb.contains(active)) {
+                    e.preventDefault();
+                    last.focus();
+                }
+            } else if (active === last || !lb.contains(active)) {
+                e.preventDefault();
+                first.focus();
+            }
         }
     });
 })();

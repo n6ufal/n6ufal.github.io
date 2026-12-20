@@ -1,16 +1,7 @@
-/* ══════════════════════════════════════════
-   yes i wrote all of this by hand. yes it hurts.
-   dark mode only because light mode users can't be trusted.
-══════════════════════════════════════════ */
-
 :root {
     --accent: #e8a9d0;
     --accent-info: var(--nord8);
 }
-
-/* ══════════════════════════════════════════
-   ENTRY OVERLAY (First Load Interaction)
-══════════════════════════════════════════ */
 
 .entry-overlay {
     position: fixed;
@@ -20,7 +11,7 @@
     height: 100%;
     z-index: 9999;
     background: rgba(0, 0, 0, 0.92);
-    /* backdrop-filter: blur(4px); */
+
     display: flex;
     align-items: center;
     justify-content: center;
@@ -50,7 +41,6 @@
     text-shadow: none;
 }
 
-/* Scramble resolved state */
 .entry-overlay__letter--resolved {
     opacity: 1;
     color: #ffffff;
@@ -64,7 +54,6 @@
     font-family: var(--font-mono);
 }
 
-/* Blinking cursor */
 .entry-overlay__cursor {
     display: inline-block;
     font-family: var(--font-mono);
@@ -83,7 +72,6 @@
     }
 }
 
-/* Coordinates at click point */
 .entry-overlay__coords {
     position: fixed;
     left: var(--x, 0);
@@ -127,7 +115,6 @@
     }
 }
 
-/* Ripple element created on click */
 .entry-overlay__ripple {
     position: fixed;
     left: var(--x, 0);
@@ -145,8 +132,6 @@
 .entry-overlay--dismissed {
     animation: entryOverlayFadeOut 0.6s ease-out forwards;
 }
-
-/* ── Keyframes ────────────────────────── */
 
 @keyframes rippleExpand {
     from {
@@ -168,10 +153,6 @@
     }
 }
 
-/* ══════════════════════════════════════════
-   HOME PAGE VIDEO BACKGROUND
-══════════════════════════════════════════ */
-
 .home-video-bg {
     position: fixed;
     top: 0;
@@ -192,7 +173,6 @@
     object-position: center;
 }
 
-/* Old TV Scanlines & Dots Overlay with darkening */
 .home-video-bg__overlay {
     position: absolute;
     top: 0;
@@ -202,7 +182,7 @@
     pointer-events: none;
     background-color: rgba(0, 0, 0, 0.5);
     background-image:
-        /* Horizontal scanlines */
+
         repeating-linear-gradient(
             0deg,
             rgba(0, 0, 0, 0.15),
@@ -210,7 +190,7 @@
             transparent 1px,
             transparent 3px
         ),
-        /* Vertical dotted pattern */
+
         repeating-linear-gradient(
                 90deg,
                 rgba(0, 0, 0, 0.1),
@@ -224,7 +204,6 @@
     mix-blend-mode: multiply;
 }
 
-/* Video Mute Button - Homepage Only */
 .video-mute-btn {
     background: none;
     border: none;
@@ -264,7 +243,6 @@
     display: none;
 }
 
-/* Show muted icon when video is muted */
 .video-mute-btn.is-muted .mute-icon-speaker {
     display: none;
 }
@@ -273,7 +251,6 @@
     display: block;
 }
 
-/* Hide logo and show mute button on homepage only */
 body:not(.list) .header .logo > a {
     display: inline-block;
 }
@@ -282,7 +259,6 @@ body:not(.list) .header .video-mute-btn {
     display: none;
 }
 
-/* On homepage (IsHome with .list body class), hide logo and show mute button */
 body.list.home .header .logo > a {
     display: none;
 }
@@ -291,7 +267,6 @@ body.list.home .header .video-mute-btn {
     display: flex;
 }
 
-/* On posts list page (non-home list), show logo and hide mute button */
 body.list:not(.home) .header .logo > a {
     display: inline-block;
 }
@@ -300,18 +275,12 @@ body.list:not(.home) .header .video-mute-btn {
     display: none;
 }
 
-/* ══════════════════════════════════════════
-   COVER IMAGES
-══════════════════════════════════════════ */
-
-/* List pages (homepage, posts list) */
 .entry-cover img {
     max-height: 500px;
     width: auto;
     object-fit: cover;
 }
 
-/* Single post pages */
 .post-single .entry-cover img {
     max-height: 600px;
     width: auto;
@@ -332,26 +301,16 @@ body.list:not(.home) .header .video-mute-btn {
     text-align: center;
 }
 
-/* ══════════════════════════════════════════
-   1. UTILITY CLASSES
-══════════════════════════════════════════ */
-
 .center {
     display: block;
     margin: 0 auto;
 }
 
-/* ══════════════════════════════════════════
-   2. SMOOTH TRANSITIONS
-══════════════════════════════════════════ */
-
-/* Pagination container */
 .pagination {
     margin: 2rem 0;
     text-align: center;
 }
 
-/* Each page link */
 .pagination a,
 .pagination .page-link {
     display: inline-block;
@@ -368,7 +327,6 @@ body.list:not(.home) .header .video-mute-btn {
         border-color 0.2s ease;
 }
 
-/* Hover */
 .pagination a:hover,
 .pagination .page-link:hover {
     background: var(--accent);
@@ -376,7 +334,6 @@ body.list:not(.home) .header .video-mute-btn {
     border-color: var(--accent);
 }
 
-/* Active / current page */
 .pagination .page-link.active {
     background: var(--accent);
     color: var(--nord0);
@@ -384,7 +341,6 @@ body.list:not(.home) .header .video-mute-btn {
     cursor: default;
 }
 
-/* Disabled */
 .pagination .page-link.disabled {
     opacity: 0.5;
     pointer-events: none;
@@ -395,10 +351,6 @@ body.list:not(.home) .header .video-mute-btn {
 .paginav a:hover {
     color: var(--accent);
 }
-
-/* ══════════════════════════════════════════
-   3. POST CARDS (Homepage)
-══════════════════════════════════════════ */
 
 .post-entry {
     border-radius: 12px;
@@ -413,10 +365,6 @@ body.list:not(.home) .header .video-mute-btn {
     box-shadow: 0 8px 24px rgba(136, 192, 208, 0.08);
 }
 
-/* ══════════════════════════════════════════
-   4. PROFILE MODE AVATAR
-══════════════════════════════════════════ */
-
 .profile .avatar img {
     border-radius: 50%;
     border: 3px solid var(--accent);
@@ -430,24 +378,17 @@ body.list:not(.home) .header .video-mute-btn {
     box-shadow: 0 0 0 4px rgba(163, 190, 140, 0.3);
 }
 
-/* Profile subtitle */
 .profile .subtitle {
     font-style: italic;
     color: var(--nord4);
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
-/* Home page text shadows for video background readability */
-/* Only applies when profile section is present (homepage only) */
 .profile h1 {
     text-shadow:
         0 2px 8px rgba(0, 0, 0, 0.7),
         0 0 16px rgba(0, 0, 0, 0.5);
 }
-
-/* ══════════════════════════════════════════
-   5. TABLE OF CONTENTS (TOC)
-══════════════════════════════════════════ */
 
 .toc {
     border-left: 3px solid var(--accent);
@@ -480,10 +421,6 @@ body.list:not(.home) .header .video-mute-btn {
     color: var(--accent);
 }
 
-/* ══════════════════════════════════════════
-   6. TABLES (Responsive)
-══════════════════════════════════════════ */
-
 table {
     width: 100%;
     border-collapse: separate;
@@ -512,13 +449,7 @@ tr:last-child td {
     border-bottom: none;
 }
 
-/* ══════════════════════════════════════════
-   7. BLOCKQUOTES
-══════════════════════════════════════════ */
-
-/* .post-content blockquote matches PaperMod's own specificity level;
-   bare `blockquote` was losing to PaperMod's scoped rule, so color never applied.
-   blockquote p is covered explicitly because .post-content p can re-override it. */
+/* Scoped to .post-content to match PaperMod's specificity. */
 .post-content blockquote {
     border-left: 4px solid var(--accent);
     background: var(--entry);
@@ -541,10 +472,6 @@ tr:last-child td {
     margin-top: 0;
 }
 
-/* ══════════════════════════════════════════
-   8. SOCIAL ICONS (Header)
-══════════════════════════════════════════ */
-
 .social-icons a {
     transition: transform 0.2s ease;
     display: inline-block;
@@ -558,10 +485,6 @@ tr:last-child td {
     fill: var(--accent);
 }
 
-/* ══════════════════════════════════════════
-   9. BREADCRUMBS
-══════════════════════════════════════════ */
-
 .breadcrumbs {
     font-size: 0.875rem;
     color: var(--secondary);
@@ -574,10 +497,6 @@ tr:last-child td {
 .breadcrumbs a:hover {
     color: var(--accent);
 }
-
-/* ══════════════════════════════════════════
-   10. TAXONOMY (TAGS & CATEGORIES) PAGES
-══════════════════════════════════════════ */
 
 .post-entry.tag-entry {
     border-left: 3px solid var(--accent);
@@ -599,10 +518,6 @@ tr:last-child td {
     text-underline-offset: 3px;
 }
 
-/* ══════════════════════════════════════════
-   11. ACCESSIBILITY — FOCUS OUTLINES
-══════════════════════════════════════════ */
-
 a:focus-visible,
 button:focus-visible {
     outline: 2px solid var(--accent);
@@ -610,23 +525,12 @@ button:focus-visible {
     border-radius: 4px;
 }
 
-/* ══════════════════════════════════════════
-   12. TEXT SELECTION
-══════════════════════════════════════════ */
-
 ::selection {
     background: var(--accent);
     color: var(--nord0);
 }
 
-/* ══════════════════════════════════════════
-   13. LINKS
-══════════════════════════════════════════ */
-
-/* Resting link color scoped to post content.
-   No color was set here before; PaperMod defaulted to --primary (#ECEFF4),
-   which made links pop two brightness levels above surrounding li/blockquote text.
-   Using --accent-info keeps it consistent with the existing underline decoration color. */
+/* Inherit body color so post links don't read brighter than surrounding copy. */
 .post-content a {
     color: inherit;
 }
@@ -645,19 +549,11 @@ a:hover {
     color: var(--accent);
 }
 
-/* ══════════════════════════════════════════
-   14. SEARCH INPUT FOCUS
-══════════════════════════════════════════ */
-
 #searchbox:focus {
     border: 1px solid var(--accent);
     outline: none;
     box-shadow: 0 0 0 2px rgba(163, 190, 140, 0.2);
 }
-
-/* ══════════════════════════════════════════
-   15. RESPONSIVE DESIGN (Mobile)
-══════════════════════════════════════════ */
 
 @media (max-width: 768px) {
     .post-content {
@@ -696,18 +592,10 @@ a:hover {
     }
 }
 
-/* ══════════════════════════════════════════
-   16. POST META (Dates, etc.)
-══════════════════════════════════════════ */
-
 .post-meta {
     font-size: 0.875rem;
     color: var(--secondary);
 }
-
-/* ══════════════════════════════════════════
-   17. LISTS (Ordered & Unordered)
-══════════════════════════════════════════ */
 
 .post-content ul,
 .post-content ol {
@@ -715,11 +603,10 @@ a:hover {
     padding-left: 1.5rem;
 }
 
+/* Don't set color here; list items should inherit from .post-content like paragraphs. */
 .post-content li {
     margin: 0.5rem 0;
-    /* color removed — inherits var(--content) from .post-content via PaperMod,
-     matching paragraph text. Hardcoding var(--nord4) here was making list
-     items dimmer than surrounding paragraphs. */
+
     line-height: 1.75;
 }
 
@@ -732,15 +619,10 @@ a:hover {
     font-weight: 600;
 }
 
-/* Nested lists */
 .post-content li ul,
 .post-content li ol {
     margin: 0.5rem 0;
 }
-
-/* ══════════════════════════════════════════
-   18. HORIZONTAL RULES
-══════════════════════════════════════════ */
 
 .post-content hr,
 hr {
@@ -757,10 +639,6 @@ hr {
     border-radius: 1px;
 }
 
-/* ══════════════════════════════════════════
-   19. FOOTNOTE BACKLINKS
-══════════════════════════════════════════ */
-
 .footnote-backref {
     color: var(--secondary);
     text-decoration: none;
@@ -770,10 +648,6 @@ hr {
     color: var(--accent);
     text-decoration: underline;
 }
-
-/* ══════════════════════════════════════════
-   20. PRINT STYLES
-══════════════════════════════════════════ */
 
 @media print {
     body {
@@ -826,10 +700,6 @@ hr {
         color: black;
     }
 }
-
-/* ══════════════════════════════════════════
-   LISTENBRAINZ WIDGET
-══════════════════════════════════════════ */
 
 .listenbrainz-widget {
     margin-top: 1.5rem;
@@ -964,19 +834,11 @@ hr {
         0 0 12px rgba(0, 0, 0, 0.5);
 }
 
-/* ══════════════════════════════════════════
-   PREV / NEXT POST NAV (paginav)
-══════════════════════════════════════════ */
-
 .paginav {
     background: transparent;
     border-top: 1px solid var(--border);
     box-shadow: 0 2px 4px rgba(136, 192, 208, 0.08);
 }
-
-/* ══════════════════════════════════════════
-   ARCHIVE PAGE NAVIGATION
-══════════════════════════════════════════ */
 
 .archive-toc summary {
     cursor: pointer;

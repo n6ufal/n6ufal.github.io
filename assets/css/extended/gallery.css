@@ -28,6 +28,21 @@
     margin: 0 auto;
 }
 
+.moodboard-item {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+.moodboard-item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
 .moodboard-grid img {
     aspect-ratio: 4 / 5;
     object-fit: cover;
@@ -55,8 +70,6 @@
         padding: 0.75rem;
     }
 }
-
-/* ─── Moodboard Lightbox ─── */
 
 .moodboard-lightbox {
     position: fixed;
@@ -154,4 +167,11 @@
     opacity: 0.6;
     z-index: 1;
     pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .moodboard-lightbox,
+    .moodboard-lightbox-img {
+        transition: none;
+    }
 }

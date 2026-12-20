@@ -120,8 +120,34 @@
         const spotifyCoverPromises = new Map();
         const spotifyCoverStore = (() => {
             const stored = readStorage(SPOTIFY_COVER_CACHE_KEY);
-            return stored && typeof stored === "object" ? stored : {};
+            return stored &&
+                typeof stored === "object" &&
+                !Array.isArray(stored)
+                ? stored
+                : {};
         })();
+
+        function pruneSpotifyCoverStore(persist = true) {
+            let removed = false;
+            for (const key of Object.keys(spotifyCoverStore)) {
+                const entry = spotifyCoverStore[key];
+                if (
+                    !entry ||
+                    typeof entry.url !== "string" ||
+                    typeof entry.savedAt !== "number" ||
+                    Date.now() - entry.savedAt >= CACHE_TTL_MS
+                ) {
+                    delete spotifyCoverStore[key];
+                    removed = true;
+                }
+            }
+            if (removed && persist) {
+                writeStorage(SPOTIFY_COVER_CACHE_KEY, spotifyCoverStore);
+            }
+            return removed;
+        }
+
+        pruneSpotifyCoverStore();
 
         function getSpotifyCoverUrl(itemUrl) {
             const cached = spotifyCoverStore[itemUrl];
@@ -160,6 +186,7 @@
                                 url,
                                 savedAt: Date.now(),
                             };
+                            pruneSpotifyCoverStore(false);
                             writeStorage(
                                 SPOTIFY_COVER_CACHE_KEY,
                                 spotifyCoverStore,
